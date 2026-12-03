@@ -75,12 +75,13 @@ if (/-robo-co-op-team\.vercel\.app$/.test(location.hostname) || /-dimdimlians-pr
 
       list.innerHTML = rows.length ? `
         <div class="tablewrap"><table class="dtable">
-          <thead><tr><th>${I18n.t("dashboard.th.datetime")}</th><th>${I18n.t("feedback.th.verdict")}</th><th>${I18n.t("dashboard.th.speaker")}</th><th>${I18n.t("dashboard.th.answer")}</th><th>${I18n.t("dashboard.th.comment")}</th><th></th></tr></thead>
+          <thead><tr><th>${I18n.t("dashboard.th.datetime")}</th><th>${I18n.t("feedback.th.verdict")}</th><th>${I18n.t("feedback.th.reasons")}</th><th>${I18n.t("dashboard.th.speaker")}</th><th>${I18n.t("dashboard.th.answer")}</th><th>${I18n.t("dashboard.th.comment")}</th><th></th></tr></thead>
           <tbody>${rows.map((f) => {
             const m = msgById[f.message_id];
             return `<tr>
               <td>${Admin.fmtDate(f.created_at)}</td>
               <td><span class="badge ${f.verdict}">${f.verdict === "ok" ? "👍" : "👎"}</span></td>
+              <td>${f.reasons && f.reasons.length ? f.reasons.map((r) => Admin.esc(I18n.t("feedback.reason." + r))).join("、") : "—"}</td>
               <td>${Admin.esc((m && (m.nickname || m.role_tag)) || "—")}</td>
               <td style="max-width:340px;">${Admin.esc((m && m.content || "").slice(0, 100))}${m && m.content && m.content.length > 100 ? "…" : ""}</td>
               <td>${Admin.esc(f.comment || "—")}</td>

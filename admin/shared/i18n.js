@@ -165,6 +165,18 @@ const I18n = (() => {
     "feedback.filter.ok_only": { ja: "👍 のみ", en: "👍 only" },
     "feedback.filter.ng_only": { ja: "👎 のみ", en: "👎 only" },
     "feedback.th.verdict": { ja: "評価", en: "Rating" },
+    "feedback.th.reasons": { ja: "理由", en: "Reasons" },
+    // キーは index.html の FB_REASONS / api/feedback.js の REASONS と同じ
+    "feedback.reason.accurate": { ja: "正確だった", en: "Accurate" },
+    "feedback.reason.clear": { ja: "わかりやすい", en: "Easy to understand" },
+    "feedback.reason.helpful": { ja: "役に立った", en: "Helpful" },
+    "feedback.reason.fast": { ja: "速かった", en: "Fast" },
+    "feedback.reason.wrong_info": { ja: "情報が間違っている", en: "Wrong information" },
+    "feedback.reason.off_topic": { ja: "質問に答えていない", en: "Didn't answer the question" },
+    "feedback.reason.unclear": { ja: "わかりにくい", en: "Hard to understand" },
+    "feedback.reason.too_long": { ja: "長すぎる", en: "Too long" },
+    "feedback.reason.missing_info": { ja: "情報が足りない", en: "Missing information" },
+    "feedback.reason.other": { ja: "その他", en: "Other" },
     "feedback.no_results": { ja: "該当するフィードバックがありません", en: "No feedback matches these filters" },
 
     // ---------------- settings.html ----------------

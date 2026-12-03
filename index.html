@@ -42,9 +42,16 @@
   .bubble th,.bubble td { border:1px solid var(--line); padding:3px 8px; }
   .bubble img { max-width:100%; max-height:320px; width:auto; height:auto; border:1px solid var(--line); border-radius:8px; margin:6px 0; display:block; cursor:zoom-in; }
   .fb { margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); font-size:12px; color:#6b7280; }
-  .fb button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:2px 10px; cursor:pointer; font-size:13px; }
+  .fb .fb-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .fb button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:2px 10px; cursor:pointer; font-size:13px; color:inherit; }
   .fb button.sel { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .fb input { border:1px solid var(--line); border-radius:8px; padding:4px 8px; font-size:12px; width:60%; }
+  .fb button:disabled { cursor:default; opacity:.6; }
+  .fb .fb-panel { display:none; margin-top:8px; }
+  .fb.open .fb-panel { display:block; }
+  .fb .fb-q { margin-bottom:6px; color:#374151; }
+  .fb .fb-reasons { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .fb .fb-reasons button { border-radius:999px; font-size:12px; padding:3px 10px; }
+  .fb input { border:1px solid var(--line); border-radius:8px; padding:4px 8px; font-size:12px; flex:1; min-width:160px; }
   .fb .done { color:var(--accent); }
   #composer { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:10px; }
   #composer .inner { max-width:760px; margin:0 auto; display:flex; gap:8px; }
@@ -720,38 +727,82 @@ function addAssistant(md, messageId, sqlCount, meta) {
   const html = marked.parse(md);
   const labNote = S.preview && meta && meta.model ? `（${esc(meta.model)} × ${esc(meta.dataLayer || "")}層）` : "";
   const note = sqlCount || labNote ? `<div class="sqlnote">${sqlCount ? `データ照会 ${sqlCount} 回 ` : ""}${labNote}</div>` : "";
-  const fb = S.preview && messageId ? `
+  const fb = messageId ? `
     <div class="fb" data-mid="${messageId}">
-      <button onclick="fb(this,'ok')">👍</button>
-      <button onclick="fb(this,'ng')">👎</button>
-      <input placeholder="一言（任意）: ここが違う、こう言うべき 等" />
-      <button onclick="fbSend(this)">送信</button>
-      <span class="done"></span>
+      <div class="fb-row">
+        <span>この回答はどうでしたか？</span>
+        <button class="fb-thumb" data-verdict="ok" onclick="fbPick(this)" aria-label="良い">👍</button>
+        <button class="fb-thumb" data-verdict="ng" onclick="fbPick(this)" aria-label="良くない">👎</button>
+        <span class="done"></span>
+      </div>
+      <div class="fb-panel">
+        <div class="fb-q"></div>
+        <div class="fb-reasons"></div>
+        <div class="fb-row">
+          <input placeholder="一言（任意）: ここが違う、こう言うべき 等" maxlength="1000" />
+          <button class="fb-send" onclick="fbSend(this)">送信</button>
+        </div>
+      </div>
     </div>` : "";
   const node = el(`<div class="msg assistant"><div class="bubble">${html}${note}${fb}</div></div>`);
   $("app").appendChild(node);
   node.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
-let pendingVerdict = {};
-function fb(btn, verdict) {
+// 👍/👎 を押すと開く理由リスト。キーはDBに保存されるので変えない
+// (api/feedback.js の REASONS と admin/shared/i18n.js の feedback.reason.* と揃える)
+const FB_REASONS = {
+  ok: { q: "良かった点を教えてください（複数選択可）", items: [
+    ["accurate", "正確だった"], ["clear", "わかりやすい"], ["helpful", "役に立った"], ["fast", "速かった"],
+  ] },
+  ng: { q: "どこが良くなかったですか？（複数選択可）", items: [
+    ["wrong_info", "情報が間違っている"], ["off_topic", "質問に答えていない"], ["unclear", "わかりにくい"],
+    ["too_long", "長すぎる"], ["missing_info", "情報が足りない"], ["other", "その他"],
+  ] },
+};
+function fbPick(btn) {
   const box = btn.closest(".fb");
-  box.querySelectorAll("button").forEach(b => b.classList.remove("sel"));
-  btn.classList.add("sel");
-  pendingVerdict[box.dataset.mid] = verdict;
+  const verdict = btn.dataset.verdict;
+  if (box.dataset.verdict === verdict) {   // 同じ親指をもう一度押したら閉じる
+    btn.classList.remove("sel");
+    box.classList.remove("open");
+    delete box.dataset.verdict;
+    return;
+  }
+  box.querySelectorAll(".fb-thumb").forEach(b => b.classList.toggle("sel", b === btn));
+  box.dataset.verdict = verdict;
+  box.querySelector(".fb-q").textContent = FB_REASONS[verdict].q;
+  box.querySelector(".fb-reasons").innerHTML = FB_REASONS[verdict].items
+    .map(([k, label]) => `<button data-reason="${k}" aria-pressed="false" onclick="fbToggle(this)">${esc(label)}</button>`)
+    .join("");
+  box.querySelector(".done").textContent = "";
+  box.classList.add("open");
+}
+function fbToggle(btn) {
+  const on = btn.classList.toggle("sel");
+  btn.setAttribute("aria-pressed", on);
 }
 async function fbSend(btn) {
   const box = btn.closest(".fb");
-  const mid = box.dataset.mid;
-  const verdict = pendingVerdict[mid];
+  const verdict = box.dataset.verdict;
   if (!verdict) { box.querySelector(".done").textContent = "👍か👎を選んでください"; return; }
+  const reasons = [...box.querySelectorAll(".fb-reasons .sel")].map(b => b.dataset.reason);
   const comment = box.querySelector("input").value.trim();
-  const r = await fetch("/api/feedback", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messageId: Number(mid), verdict, comment }),
-  });
-  box.querySelector(".done").textContent = r.ok ? "ありがとうございます！" : "送信に失敗しました";
+  btn.disabled = true;
+  let ok = false;
+  try {
+    const r = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageId: Number(box.dataset.mid), verdict, reasons, comment }),
+    });
+    ok = r.ok;
+  } catch {}
+  if (!ok) { btn.disabled = false; box.querySelector(".done").textContent = "送信に失敗しました"; return; }
+  // 送ったら閉じて、同じ回答に二重に送れないようにする
+  box.classList.remove("open");
+  box.querySelectorAll(".fb-thumb").forEach(b => b.disabled = true);
+  box.querySelector(".done").textContent = "ありがとうございます！";
 }
 
 async function send() {
